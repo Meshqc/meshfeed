@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Card } from './components/Card'
 import { Composer } from './components/Composer'
-import { Plus, Search } from './components/Icons'
+import { Play, Plus, Search } from './components/Icons'
 import { ProjectSheet } from './components/ProjectSheet'
+import { Reels } from './components/Reels'
+import { useDiscover } from './discover'
 import { RateLimitError, fetchRepos, getRepo, searchRepos } from './github'
 import { SEED_PROJECTS, TAGS } from './seed'
 import { useSocial } from './social'
@@ -17,6 +19,22 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'fresh', label: 'Fresh this week' },
   { key: 'saved', label: 'Saved' },
 ]
+
+type SheetTab = 'about' | 'contribute' | 'comments'
+
+const SEED_IDS = new Set(SEED_PROJECTS.map((p) => p.id.toLowerCase()))
+
+/** Column count matching the CSS breakpoints. Cards go round-robin into fixed columns so loading more never reshuffles what's on screen. */
+function useColumns() {
+  const calc = () => (innerWidth <= 800 ? 2 : innerWidth <= 1150 ? 3 : innerWidth <= 1500 ? 4 : 5)
+  const [n, setN] = useState(calc)
+  useEffect(() => {
+    const f = () => setN(calc())
+    addEventListener('resize', f)
+    return () => removeEventListener('resize', f)
+  }, [])
+  return n
+}
 
 function mergeLive(base: Project, live?: Project): Project {
   if (!live) return base
@@ -35,7 +53,12 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [open, setOpen] = useState<Project | null>(null)
+  const [openTab, setOpenTab] = useState<SheetTab>('about')
   const [composing, setComposing] = useState(false)
+  const [reels, setReels] = useState(false)
+  const discover = useDiscover(SEED_IDS)
+  const cols = useColumns()
+  const sentinel = useRef<HTMLDivElement>(null)
 
   // Enrich the curated feed with live stars/descriptions (2–3 requests total, cached 30 min)
   useEffect(() => {
@@ -77,21 +100,57 @@ export default function App() {
   const feed = useMemo(() => {
     if (tab === 'saved') return Object.values(saves)
     if (tab === 'foryou') {
-      const all = [...posts, ...seed.filter((s) => !posts.some((p) => p.id === s.id))]
+      const postIds = new Set(posts.map((p) => p.id.toLowerCase()))
+      const all = [...posts, ...[...seed, ...discover.items].filter((s) => !postIds.has(s.id.toLowerCase()))]
       return tag ? all.filter((p) => p.tags?.includes(tag)) : all
     }
     return live
-  }, [tab, tag, posts, seed, saves, live])
+  }, [tab, tag, posts, seed, saves, live, discover.items])
+
+  /* ---------- endless scroll on "For you" ---------- */
+  const autoLoads = useRef(0)
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || tab !== 'foryou') return
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          autoLoads.current = 0
+          discover.loadMore()
+        }
+      },
+      { rootMargin: '1400px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [tab, discover.loadMore])
+
+  // if a load didn't push the bottom off-screen (e.g. a narrow chip filter), keep going a few times
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || tab !== 'foryou' || discover.loading || discover.error || discover.done) return
+    if (el.getBoundingClientRect().top < innerHeight + 1400 && autoLoads.current < 4) {
+      autoLoads.current++
+      discover.loadMore()
+    }
+  }, [discover.items, discover.loading, discover.error, discover.done, tab, discover.loadMore])
+
+  const columns = useMemo(() => {
+    const out: Project[][] = Array.from({ length: cols }, () => [])
+    feed.forEach((p, i) => out[i % cols].push(p))
+    return out
+  }, [feed, cols])
 
   /* ---------- deep links: #/p/owner/name ---------- */
   const known = useMemo(() => {
     const m = new Map<string, Project>()
-    for (const p of [...live, ...seed, ...Object.values(saves), ...posts]) m.set(p.id.toLowerCase(), p)
+    for (const p of [...discover.items, ...live, ...seed, ...Object.values(saves), ...posts]) m.set(p.id.toLowerCase(), p)
     return m
-  }, [live, seed, saves, posts])
+  }, [live, seed, saves, posts, discover.items])
 
-  const openProject = useCallback((p: Project) => {
+  const openProject = useCallback((p: Project, t: SheetTab = 'about') => {
     setOpen(p)
+    setOpenTab(t)
     history.replaceState(null, '', `#/p/${p.id}`)
   }, [])
 
@@ -148,6 +207,9 @@ export default function App() {
           </button>
         ))}
         {tab === 'search' && <button className="tab on">“{submitted}”</button>}
+        <button className="tab reels-tab" onClick={() => setReels(true)}>
+          <Play size={11} /> Reels
+        </button>
       </nav>
 
       {tab === 'foryou' && (
@@ -168,10 +230,31 @@ export default function App() {
       )}
 
       <main className="feed">
-        {feed.map((p) => (
-          <Card key={p.id} p={p} onOpen={openProject} />
+        {columns.map((col, i) => (
+          <div className="feed-col" key={i}>
+            {col.map((p) => (
+              <Card key={p.id} p={p} onOpen={openProject} />
+            ))}
+          </div>
         ))}
       </main>
+
+      {tab === 'foryou' && (
+        <div className="feed-foot" ref={sentinel}>
+          {discover.loading ? (
+            <span className="muted">Finding more projects…</span>
+          ) : discover.error ? (
+            <>
+              <span className="muted">{discover.error}</span>
+              <button className="btn sm" onClick={() => discover.loadMore()}>Try again</button>
+            </>
+          ) : discover.done ? (
+            <span className="muted">You've seen everything we found. Check back tomorrow.</span>
+          ) : (
+            <button className="btn sm" onClick={() => discover.loadMore()}>Load more</button>
+          )}
+        </div>
+      )}
 
       {loading && <p className="empty">Finding projects…</p>}
       {!loading && feed.length === 0 && (
@@ -180,7 +263,15 @@ export default function App() {
         </p>
       )}
 
-      {open && <ProjectSheet p={open} onClose={close} />}
+      {reels && (
+        <Reels
+          projects={tab === 'foryou' && feed.length ? feed : [...posts, ...seed, ...discover.items]}
+          onClose={() => setReels(false)}
+          onOpen={openProject}
+          onNearEnd={discover.loadMore}
+        />
+      )}
+      {open && <ProjectSheet key={open.id + openTab} p={open} onClose={close} initialTab={openTab} />}
       {composing && (
         <Composer
           onClose={() => setComposing(false)}

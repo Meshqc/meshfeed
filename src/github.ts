@@ -65,12 +65,12 @@ export function fromApi(r: any): Project {
   }
 }
 
-export async function searchRepos(q: string, opts: { needsHomepage?: boolean; perPage?: number } = {}) {
-  const key = `search:${q}:${opts.perPage ?? 60}`
+export async function searchRepos(q: string, opts: { needsHomepage?: boolean; perPage?: number; page?: number } = {}) {
+  const key = `search:${q}:${opts.perPage ?? 60}:${opts.page ?? 1}`
   let list = readCache<Project[]>(key, 30 * 60_000)
   if (!list) {
     const data = await gh<{ items: unknown[] }>(
-      `/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=${opts.perPage ?? 60}`,
+      `/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=${opts.perPage ?? 60}&page=${opts.page ?? 1}`,
     )
     list = data.items.map(fromApi)
     writeCache(key, list)
@@ -213,4 +213,30 @@ export function parseRepoRef(input: string): string | null {
   const s = input.trim().replace(/\.git$/, '').replace(/\/$/, '')
   const m = s.match(/(?:github\.com\/)?([A-Za-z0-9-_.]+)\/([A-Za-z0-9-_.]+)$/)
   return m ? `${m[1]}/${m[2]}` : null
+}
+
+/* ---------- discovery: endless feed of real products ---------- */
+
+const NOT_A_PRODUCT = /awesome|interview|roadmap|cheat-?sheet|tutorial|course|\bbooks?\b|leetcode|algorithms|public-apis|system-design|resources|curated|learn|guide|docs$|examples?$|dotfiles|homework|papers/i
+
+/** Repos that are a thing you can use/see (have a live site), not lists, courses or docs. */
+export function looksLikeProduct(p: Project): boolean {
+  if (!p.homepage) return false
+  if (NOT_A_PRODUCT.test(p.name) || NOT_A_PRODUCT.test(p.description.slice(0, 80))) return false
+  return !p.topics.some((t) => /awesome|interview|tutorial|education|roadmap|books|course/.test(t))
+}
+
+const TAG_RULES: [string, RegExp][] = [
+  ['AI', /\b(ai|llm|gpt|ml|machine-learning|deep-learning|openai|chatbot|agents?|rag|diffusion|whisper|ollama|claude)\b/],
+  ['Design', /\b(design|ui|ux|figma|css|tailwind|components?|icons?|animation|canvas|drawing|svg|fonts?)\b/],
+  ['Dev tools', /\b(cli|developer-tools|devtools|terminal|editor|ide|vscode|testing|debugging|git|api-client|devops|docker|kubernetes)\b/],
+  ['Productivity', /\b(productivity|notes?|note-taking|markdown|calendar|todo|tasks?|kanban|knowledge|pkm|crm|automation|workflow)\b/],
+  ['Self-hosted', /\b(self-hosted|selfhosted|homelab|privacy|open-source-alternative|alternative)\b/],
+  ['Backend', /\b(backend|database|api|server|serverless|postgres|sql|auth|baas|graphql|realtime)\b/],
+  ['Media', /\b(video|music|audio|photos?|images?|media|streaming|podcast|player|camera|3d|games?|game-engine)\b/],
+]
+
+export function inferTags(p: Project): string[] {
+  const hay = [...p.topics, p.description.toLowerCase()].join(' ')
+  return TAG_RULES.filter(([, re]) => re.test(hay)).map(([t]) => t)
 }

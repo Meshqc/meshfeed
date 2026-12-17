@@ -44,12 +44,20 @@ function ShotImg({ src, alt }: { src: string; alt: string }) {
   )
 }
 
-export function ProjectSheet({ p, onClose }: { p: Project; onClose: () => void }) {
+export function ProjectSheet({
+  p,
+  onClose,
+  initialTab = 'about',
+}: {
+  p: Project
+  onClose: () => void
+  initialTab?: 'about' | 'contribute' | 'comments'
+}) {
   const social = useSocial()
   const [readme, setReadme] = useState<string | null | undefined>(undefined)
   const [mode, setMode] = useState<'gallery' | 'live'>('gallery')
   const [idx, setIdx] = useState(0)
-  const [tab, setTab] = useState<'about' | 'contribute' | 'comments'>('about')
+  const [tab, setTab] = useState<'about' | 'contribute' | 'comments'>(initialTab)
   const [copied, setCopied] = useState<string | null>(null)
 
   useEffect(() => {
