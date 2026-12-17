@@ -1,6 +1,6 @@
 # Meshfeed
 
-Live: https://meshqc.github.io/repofeed/
+Live: https://meshqc.github.io/meshfeed/
 
 **GitHub × RedNote: a social feed of projects, not code.**
 
