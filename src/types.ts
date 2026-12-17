@@ -15,7 +15,7 @@ export type Project = {
   language?: string
   license?: string
   topics: string[]
-  /** Repofeed categories (chips) */
+  /** Meshfeed categories (chips) */
   tags?: string[]
   pushedAt?: string
   /** Cover chosen when posted (otherwise auto-picked from README / GitHub card) */

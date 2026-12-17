@@ -1,9 +1,11 @@
-# repofeed (working name)
+# Meshfeed
+
+Live: https://meshqc.github.io/repofeed/
 
 **GitHub × RedNote: a social feed of projects, not code.**
 
 Today you open a GitHub repo, read the README, then go open the website separately to see what it actually is.
-Repofeed flips that around: every post is a project you can *see* first (screenshots, demo GIFs, the live site)
+Meshfeed flips that around: every post is a project you can *see* first (screenshots, demo GIFs, the live site)
 and read in one human sentence: what it does. The code, issues and contributing come after.
 
 ## Run it
@@ -65,6 +67,5 @@ src/
   or ship as a PWA first.
 
 ## Open questions
-- Name (repofeed is a placeholder).
 - Only projects with a live product, or also libraries/CLIs (show a terminal recording instead)?
 - Who can post: anyone, or only people with access to the repo?

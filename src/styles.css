@@ -35,7 +35,9 @@ a { color: var(--accent); }
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 19px; letter-spacing: -0.02em; cursor: pointer; }
-.brand img { width: 28px; height: 28px; }
+.brand img { width: 30px; height: 30px; border-radius: 8px; box-shadow: 0 2px 8px rgba(109, 74, 255, 0.35); }
+.wordmark { font-weight: 800; letter-spacing: -0.03em; }
+.wordmark b { background: linear-gradient(90deg, #6d4aff, #b44cff 55%, #ff5c8a); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .search {
   flex: 1; max-width: 560px; margin: 0 auto;
   display: flex; align-items: center; gap: 8px;

@@ -121,7 +121,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand" onClick={() => { setTab('foryou'); setTag(null) }}>
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
-          <span>repofeed</span>
+          <span className="wordmark">mesh<b>feed</b></span>
         </div>
         <form
           className="search"
